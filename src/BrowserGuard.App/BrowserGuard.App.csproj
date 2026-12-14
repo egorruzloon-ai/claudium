@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BrowserGuard.App</RootNamespace>
+    <AssemblyName>Claudium</AssemblyName>
+    <Version>0.9.0-beta.2</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Claudium.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo_default.png" />
+    <Resource Include="Assets\logo_connected.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BrowserGuard.Core\BrowserGuard.Core.csproj" />
+    <ProjectReference Include="..\BrowserGuard.Network\BrowserGuard.Network.csproj" />
+    <ProjectReference Include="..\BrowserGuard.Security\BrowserGuard.Security.csproj" />
+    <ProjectReference Include="..\BrowserGuard.Infrastructure\BrowserGuard.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+</Project>

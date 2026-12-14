@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>BrowserGuard.IntegrationTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BrowserGuard.Core\BrowserGuard.Core.csproj" />
+    <ProjectReference Include="..\..\src\BrowserGuard.Network\BrowserGuard.Network.csproj" />
+    <ProjectReference Include="..\..\src\BrowserGuard.Security\BrowserGuard.Security.csproj" />
+    <ProjectReference Include="..\..\src\BrowserGuard.Infrastructure\BrowserGuard.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/BrowserGuard.ProductSetup/BrowserGuard.ProductSetup.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

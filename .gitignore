@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+.vs/
+
+# Test results
+TestResults/
+coverage*.xml
+*.trx
+
+# Local runtime data and workspace notes
+/.codex-attachments/
+/promt.md
+*.secrets
+secrets.dat
+logs/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Local SDK (installed user-locally)
+.dotnet/
+
+
+.vm-control/
+
+
+vm-control/
