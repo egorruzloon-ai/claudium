@@ -27,6 +27,8 @@ public partial class SettingsView : UserControl
     /// <summary>Raised after a successful save so the shell can reload its settings.</summary>
     public event EventHandler? Saved;
 
+    public bool IsSaving => _viewModel.IsBusy;
+
     private string CurrentPassword => _passwordVisible ? VisiblePasswordInput.Text : PasswordInput.Password;
 
     private void OnTogglePassword(object sender, RoutedEventArgs e)

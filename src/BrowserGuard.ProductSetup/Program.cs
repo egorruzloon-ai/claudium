@@ -381,8 +381,9 @@ internal static partial class ProductSetup
         foreach (var entry in archive.Entries)
         {
             var segments = entry.FullName.Split('/');
-            if ((flat && segments.Length != 1) ||
-                segments.Any(part => !Regex.IsMatch(part, @"\A[A-Za-z0-9][A-Za-z0-9._-]*\z")))
+            var isChromiumFirstRun = package == "browser.zip" && entry.FullName == "First Run";
+            if (!isChromiumFirstRun && ((flat && segments.Length != 1) ||
+                segments.Any(part => !Regex.IsMatch(part, @"\A[A-Za-z0-9][A-Za-z0-9._-]*\z"))))
             {
                 throw new InvalidDataException("Недопустимый путь в пакете установки.");
             }

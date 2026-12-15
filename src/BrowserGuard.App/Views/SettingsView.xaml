@@ -15,12 +15,12 @@
 
             <DockPanel Grid.Row="0" Margin="0,0,0,14">
                 <Button DockPanel.Dock="Right" Content="{ui:Tr Common.CloseGlyph}" Style="{StaticResource IconButton}"
-                        Click="OnCancel" ToolTip="{ui:Tr Common.Close}" AutomationProperties.Name="{ui:Tr Common.Close}" />
+                        Click="OnCancel" IsEnabled="{Binding CanEdit}" ToolTip="{ui:Tr Common.Close}" AutomationProperties.Name="{ui:Tr Common.Close}" />
                 <TextBlock Text="{ui:Tr Settings.Title}" Style="{StaticResource TitleText}" FontFamily="Georgia" FontSize="30"
                            VerticalAlignment="Center" />
             </DockPanel>
 
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding CanEdit}">
                 <StackPanel>
                     <!-- Proxy -->
                     <Border Padding="0,4">
@@ -34,11 +34,12 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                     <TextBlock Text="{ui:Tr Settings.AddressIpDomain}" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource InputTextBox}" AutomationProperties.Name="{ui:Tr Settings.AddressIpDomain}" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox Style="{StaticResource InputTextBox}" Tag="192.0.2.10"
+                                             AutomationProperties.Name="{ui:Tr Settings.AddressIpDomain}" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="{ui:Tr Settings.Port}" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource InputTextBox}" Width="96"
+                                    <TextBox Style="{StaticResource InputTextBox}" Width="96" Tag="1080"
                                              AutomationProperties.Name="{ui:Tr Settings.Port}" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Grid>
@@ -118,8 +119,19 @@
                 <TextBlock Text="{Binding ErrorText, TargetNullValue=''}" Foreground="{DynamicResource ErrorBrush}"
                            Style="{StaticResource OptionalText}" Margin="0,0,0,10" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="{ui:Tr Settings.Cancel}" Style="{StaticResource SecondaryButton}" Click="OnCancel" />
-                    <Button Content="{ui:Tr Settings.Save}" Style="{StaticResource PrimaryButton}" Click="OnSave" Margin="8,0,0,0" />
+                    <Button Content="{ui:Tr Settings.Cancel}" Style="{StaticResource SecondaryButton}" Click="OnCancel" IsEnabled="{Binding CanEdit}" />
+                    <Button Click="OnSave" Margin="8,0,0,0" IsEnabled="{Binding CanEdit}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                <Setter Property="Content" Value="{ui:Tr Settings.Save}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="Content" Value="{ui:Tr Settings.Saving}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </StackPanel>
             </StackPanel>
         </Grid>

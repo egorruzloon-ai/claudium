@@ -70,10 +70,16 @@ internal sealed class Socks5UpstreamConnector : IUpstreamConnector
         }
     }
 
-    private async Task NegotiateAsync(NetworkStream stream, CancellationToken cancellationToken)
+    internal static async Task<bool> IsSocks5Async(NetworkStream stream, CancellationToken cancellationToken)
     {
-        var wantsAuth = !string.IsNullOrEmpty(_settings.Username);
-        byte[] greeting = wantsAuth
+        var method = await SelectMethodAsync(stream, offerPassword: true, cancellationToken).ConfigureAwait(false);
+        return method is MethodNoAuth or MethodUserPass or MethodNoneAcceptable;
+    }
+
+    private static async Task<byte> SelectMethodAsync(
+        NetworkStream stream, bool offerPassword, CancellationToken cancellationToken)
+    {
+        byte[] greeting = offerPassword
             ? [Version, 0x02, MethodNoAuth, MethodUserPass]
             : [Version, 0x01, MethodNoAuth];
 
@@ -87,7 +93,13 @@ internal sealed class Socks5UpstreamConnector : IUpstreamConnector
             throw new ProxyException("Прокси вернул некорректный ответ SOCKS5.");
         }
 
-        switch (response[1])
+        return response[1];
+    }
+
+    private async Task NegotiateAsync(NetworkStream stream, CancellationToken cancellationToken)
+    {
+        var wantsAuth = !string.IsNullOrEmpty(_settings.Username);
+        switch (await SelectMethodAsync(stream, wantsAuth, cancellationToken).ConfigureAwait(false))
         {
             case MethodNoAuth:
                 return;
@@ -276,46 +288,15 @@ internal sealed class HttpConnectUpstreamConnector : IUpstreamConnector
             var target = IPAddress.TryParse(host, out var address)
                 ? new IPEndPoint(address, port).ToString()
                 : $"{host}:{port}";
-            var request = new StringBuilder()
-                .Append("CONNECT ").Append(target).Append(" HTTP/1.1\r\n")
-                .Append("Host: ").Append(target).Append("\r\n");
-
-            if (!string.IsNullOrEmpty(_settings.Username))
-            {
-                var raw = Encoding.UTF8.GetBytes($"{_settings.Username}:{_password}");
-                try
-                {
-                    request.Append("Proxy-Authorization: Basic ")
-                        .Append(Convert.ToBase64String(raw))
-                        .Append("\r\n");
-                }
-                finally
-                {
-                    Array.Clear(raw);
-                }
-            }
-
-            request.Append("Proxy-Connection: Keep-Alive\r\n\r\n");
-
-            var requestBytes = Encoding.ASCII.GetBytes(request.ToString());
-            await transport.WriteAsync(requestBytes, cancellationToken).ConfigureAwait(false);
-            await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
-
-            var (statusLine, prefix) = await ReadResponseAsync(transport, cancellationToken).ConfigureAwait(false);
-
-            var fields = statusLine.Split(' ', 3);
-            if (fields.Length < 2 || fields[0] is not ("HTTP/1.0" or "HTTP/1.1") ||
-                fields[1].Length != 3 || !fields[1].All(char.IsAsciiDigit))
-            {
-                throw new ProxyException("Прокси вернул некорректный HTTP-статус.");
-            }
+            var (status, prefix) = await ExchangeConnectAsync(transport, target, _settings.Username, _password,
+                cancellationToken).ConfigureAwait(false);
 
             // Any 2xx response establishes a CONNECT tunnel (RFC 9110).
-            if (fields[1][0] != '2')
+            if (status[0] != '2')
             {
-                throw new ProxyException(fields[1] == "407"
+                throw new ProxyException(status == "407"
                     ? "Прокси отклонил логин или пароль."
-                    : $"Прокси отклонил HTTP-туннель (статус {fields[1]}).");
+                    : $"Прокси отклонил HTTP-туннель (статус {status}).");
             }
 
             return prefix.Length == 0 ? transport : new PrefixedTunnelStream(transport, prefix);
@@ -333,6 +314,44 @@ internal sealed class HttpConnectUpstreamConnector : IUpstreamConnector
 
             throw;
         }
+    }
+
+    internal static async Task<(string Status, byte[] Prefix)> ExchangeConnectAsync(
+        Stream transport, string target, string? username, string? password, CancellationToken cancellationToken)
+    {
+        var request = new StringBuilder()
+            .Append("CONNECT ").Append(target).Append(" HTTP/1.1\r\n")
+            .Append("Host: ").Append(target).Append("\r\n");
+
+        if (!string.IsNullOrEmpty(username))
+        {
+            var raw = Encoding.UTF8.GetBytes($"{username}:{password}");
+            try
+            {
+                request.Append("Proxy-Authorization: Basic ")
+                    .Append(Convert.ToBase64String(raw))
+                    .Append("\r\n");
+            }
+            finally
+            {
+                Array.Clear(raw);
+            }
+        }
+
+        request.Append("Proxy-Connection: Keep-Alive\r\n\r\n");
+        var requestBytes = Encoding.ASCII.GetBytes(request.ToString());
+        await transport.WriteAsync(requestBytes, cancellationToken).ConfigureAwait(false);
+        await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        var (statusLine, prefix) = await ReadResponseAsync(transport, cancellationToken).ConfigureAwait(false);
+        var fields = statusLine.Split(' ', 3);
+        if (fields.Length < 2 || fields[0] is not ("HTTP/1.0" or "HTTP/1.1") ||
+            fields[1].Length != 3 || !fields[1].All(char.IsAsciiDigit))
+        {
+            throw new ProxyException("Прокси вернул некорректный HTTP-статус.");
+        }
+
+        return (fields[1], prefix);
     }
 
     private static bool IsValidHttpTarget(string host)

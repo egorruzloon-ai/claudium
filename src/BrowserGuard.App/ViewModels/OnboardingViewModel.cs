@@ -39,18 +39,13 @@ public partial class OnboardingViewModel : ObservableObject
         _logger = logger;
     }
 
-    public IReadOnlyList<ProtocolOption> Protocols { get; } =
-    [
-        new("SOCKS5", ProxyProtocol.Socks5),
-        new("HTTP", ProxyProtocol.Http),
-        new("HTTPS (TLS)", ProxyProtocol.Https),
-    ];
+    public IReadOnlyList<ProtocolOption> Protocols { get; } = ProxyForm.Options();
 
     [ObservableProperty]
     private string _host = string.Empty;
 
     [ObservableProperty]
-    private string _portText = "1080";
+    private string _portText = string.Empty;
 
     [ObservableProperty]
     private int _protocolIndex;
@@ -62,7 +57,10 @@ public partial class OnboardingViewModel : ObservableObject
     private int _pageIndex;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
     private bool _isBusy;
+
+    public bool CanEdit => !IsBusy;
 
     [ObservableProperty]
     private string? _errorText;
@@ -112,8 +110,8 @@ public partial class OnboardingViewModel : ObservableObject
     {
         _settings = await _settingsRepository.LoadAsync().ConfigureAwait(true);
         Host = _settings.Proxy.Host;
-        PortText = _settings.Proxy.Port.ToString();
-        var protocol = string.IsNullOrWhiteSpace(Host) ? ProxyProtocol.Https : _settings.Proxy.Protocol;
+        var protocol = ProxyForm.SavedProtocol(_settings.Proxy);
+        PortText = protocol.HasValue ? _settings.Proxy.Port.ToString() : string.Empty;
         ProtocolIndex = Math.Max(0, Protocols.ToList().FindIndex(p => p.Value == protocol));
         Username = _settings.Proxy.Username ?? string.Empty;
     }
@@ -131,29 +129,16 @@ public partial class OnboardingViewModel : ObservableObject
 
         try
         {
-            if (!int.TryParse(PortText?.Trim(), out var port))
+            var protocol = Protocols[Math.Clamp(ProtocolIndex, 0, Protocols.Count - 1)].Value;
+            var (proxy, error) = await ProxyForm.ResolveAsync(Host, PortText, Username, protocol, cancellationToken);
+            if (proxy is null)
             {
-                ErrorText = UiText.T("Порт прокси должен быть числом.");
+                ErrorText = error;
+                StatusText = string.Empty;
                 return;
             }
 
-            var settings = _settings with
-            {
-                Proxy = new ProxySettings
-                {
-                    Host = Host?.Trim() ?? string.Empty,
-                    Port = port,
-                    Protocol = Protocols[Math.Clamp(ProtocolIndex, 0, Protocols.Count - 1)].Value,
-                    Username = string.IsNullOrWhiteSpace(Username) ? null : Username.Trim(),
-                },
-            };
-
-            var validation = ProxySettingsValidator.Validate(settings.Proxy);
-            if (!validation.IsValid)
-            {
-                ErrorText = string.Join(Environment.NewLine, validation.Errors);
-                return;
-            }
+            var settings = _settings with { Proxy = proxy };
 
             var effectivePassword = await _passwords.ResolveEditAsync(_settings.Proxy, settings.Proxy, password).ConfigureAwait(true);
             if (settings.Proxy.HasCredentials && string.IsNullOrEmpty(effectivePassword))
@@ -246,6 +231,11 @@ public partial class OnboardingViewModel : ObservableObject
         }
         finally
         {
+            if (!WorkspaceOpened)
+            {
+                StatusText = string.Empty;
+            }
+
             IsBusy = false;
         }
     }

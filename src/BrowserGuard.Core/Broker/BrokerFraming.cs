@@ -29,6 +29,21 @@ public static class BrokerFraming
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Completes a one-request exchange after the client reads the response and closes.</summary>
+    public static async Task WriteResponseAsync(
+        Stream stream,
+        ReadOnlyMemory<byte> payload,
+        CancellationToken cancellationToken = default)
+    {
+        await WriteAsync(stream, payload, cancellationToken).ConfigureAwait(false);
+
+        // The server's Disconnect can discard unread bytes. Let the client close first.
+        if (await stream.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false) != 0)
+        {
+            throw new InvalidDataException("После ответа клиент должен закрыть канал.");
+        }
+    }
+
     /// <summary>Returns null on a clean end of stream before any byte of a new frame.</summary>
     public static async Task<byte[]?> ReadAsync(
         Stream stream,

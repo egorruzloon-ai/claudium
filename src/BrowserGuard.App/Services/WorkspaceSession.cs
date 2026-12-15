@@ -115,6 +115,7 @@ public sealed class WorkspaceSession
                     return result;
                 }
 
+                _logger.LogWarning("Chromium не запущен: {Reason}", result.Error);
                 return WithCleanupError(result, await EndFailedLaunchAsync());
             }
             catch (Exception ex)

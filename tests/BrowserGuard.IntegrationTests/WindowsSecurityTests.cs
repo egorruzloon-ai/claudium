@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using BrowserGuard.Network;
 using BrowserGuard.Network.Navigation;
 using Microsoft.Extensions.Logging.Abstractions;
+using BrowserGuard.Core.Broker;
 using BrowserGuard.Core.Firewall;
 using BrowserGuard.Core.Models;
 using BrowserGuard.Infrastructure;
@@ -17,6 +19,33 @@ namespace BrowserGuard.IntegrationTests;
 /// </summary>
 public sealed class WindowsSecurityTests
 {
+    [WindowsFact]
+    public async Task BrokerResponse_RemainsReadableUntilClientCloses()
+    {
+        var name = $"claudium-test-{Guid.NewGuid():N}";
+        await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 8192, 8192);
+        await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var connection = server.WaitForConnectionAsync(timeout.Token);
+        await client.ConnectAsync(timeout.Token);
+        await connection;
+
+        var payload = BrokerJson.Serialize(new BrokerResponse { Ok = true });
+        var response = ReplyAndDisconnectAsync();
+        Assert.Equal(payload, await BrokerFraming.ReadAsync(client, timeout.Token));
+        Assert.False(response.IsCompleted);
+
+        await client.DisposeAsync();
+        await response;
+
+        async Task ReplyAndDisconnectAsync()
+        {
+            await BrokerFraming.WriteResponseAsync(server, payload, timeout.Token);
+            server.Disconnect();
+        }
+    }
+
     [WindowsFact]
     public async Task DpapiStore_RoundTripsSecret_AndNeverStoresPlaintext()
     {

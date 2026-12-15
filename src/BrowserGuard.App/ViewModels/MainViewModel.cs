@@ -596,6 +596,11 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CloseOverlay()
     {
+        if (OverlayContent is SettingsView { IsSaving: true })
+        {
+            return;
+        }
+
         if (OverlayContent is DiagnosticsView)
         {
             CheckCommand.Cancel();

@@ -13,8 +13,8 @@ namespace BrowserGuard.Network;
 /// </summary>
 public sealed class ProxyProbe : IProxyProbe
 {
-    private const string TestHost = "claude.ai";
-    private const int TestPort = 443;
+    internal const string TestHost = "claude.ai";
+    internal const int TestPort = 443;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(8);
 
     private readonly ILogger<ProxyProbe> _logger;

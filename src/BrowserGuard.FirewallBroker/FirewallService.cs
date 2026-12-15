@@ -108,7 +108,7 @@ internal sealed class FirewallService(string approvedBrowser)
                         : new FirewallCommandHandler(owner).Execute(request!.Command is BrokerCommand.Apply or BrokerCommand.VerifyLaunch
                             ? request with { BrowserPath = browser }
                             : request);
-                await BrokerFraming.WriteAsync(pipe, BrokerJson.Serialize(response), timeout.Token).ConfigureAwait(false);
+                await BrokerFraming.WriteResponseAsync(pipe, BrokerJson.Serialize(response), timeout.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {

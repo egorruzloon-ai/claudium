@@ -38,7 +38,8 @@
                           Padding="4,0" IsTabStop="False">
                 <Grid>
                     <!-- Step 1: proxy -->
-                    <Border Style="{StaticResource Card}" CornerRadius="20" Padding="24" Visibility="{Binding IsProxyPage, Converter={StaticResource BoolToVisibility}}">
+                    <Border Style="{StaticResource Card}" CornerRadius="20" Padding="24"
+                            IsEnabled="{Binding CanEdit}" Visibility="{Binding IsProxyPage, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock Text="{ui:Tr Onboarding.ProxyTitle}" Style="{StaticResource TitleText}" FontFamily="Georgia" FontSize="30" />
                             <TextBlock Style="{StaticResource SecondaryText}" Margin="0,8,0,20" TextWrapping="Wrap"
@@ -51,11 +52,13 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                     <TextBlock Text="{ui:Tr Onboarding.Address}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
-                                    <TextBox Style="{StaticResource InputTextBox}" AutomationProperties.Name="{ui:Tr Onboarding.Address}" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox Style="{StaticResource InputTextBox}" Tag="192.0.2.10"
+                                             AutomationProperties.Name="{ui:Tr Onboarding.Address}" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="{ui:Tr Onboarding.Port}" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
-                                    <TextBox Style="{StaticResource InputTextBox}" AutomationProperties.Name="{ui:Tr Onboarding.Port}" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox Style="{StaticResource InputTextBox}" Tag="1080"
+                                             AutomationProperties.Name="{ui:Tr Onboarding.Port}" Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Grid>
 

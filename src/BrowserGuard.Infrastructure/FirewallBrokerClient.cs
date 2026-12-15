@@ -92,7 +92,7 @@ public sealed class FirewallBrokerClient
         {
             throw new IsolationException("Служба брандмауэра Claudium не ответила вовремя.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
         {
             throw new IsolationException("Не удалось обменяться данными со службой брандмауэра Claudium.", ex);
         }

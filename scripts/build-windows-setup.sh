@@ -44,7 +44,8 @@ with zipfile.ZipFile(archive) as source:
         parts = name.split("/")
         if (not entry.filename.startswith(prefix)
                 or stat.S_ISLNK(entry.external_attr >> 16)
-                or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", part) for part in parts)):
+                or (name != "First Run" and
+                    any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", part) for part in parts))):
             raise SystemExit(f"Invalid Chromium ZIP entry: {entry.filename!r}")
         target = destination.joinpath(*parts)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -69,6 +70,7 @@ publish() {
 }
 
 publish src/BrowserGuard.App "$work/app" "${@:2}"
+cp -- LICENSE "$work/app/LICENSE.Claudium.txt"
 publish src/BrowserGuard.FirewallBroker "$work/broker" "${@:2}"
 publish src/BrowserGuard.ProductSetup "$work/engine" "${@:2}"
 

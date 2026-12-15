@@ -7,8 +7,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BrowserGuard.App.ViewModels;
 
-public sealed record ProtocolOption(string Name, ProxyProtocol Value);
-
 public sealed record ThemeOption(string Key, AppTheme Value)
 {
     public string Name => BrowserGuard.App.Localization.UiText.Key(Key);
@@ -37,12 +35,7 @@ public partial class SettingsViewModel : ObservableObject
         _theme = theme;
     }
 
-    public IReadOnlyList<ProtocolOption> Protocols { get; } =
-    [
-        new("SOCKS5", ProxyProtocol.Socks5),
-        new("HTTP", ProxyProtocol.Http),
-        new("HTTPS (TLS)", ProxyProtocol.Https),
-    ];
+    public IReadOnlyList<ProtocolOption> Protocols { get; } = ProxyForm.Options();
 
     public IReadOnlyList<ThemeOption> Themes { get; } =
     [
@@ -61,7 +54,7 @@ public partial class SettingsViewModel : ObservableObject
     private string _host = string.Empty;
 
     [ObservableProperty]
-    private string _portText = "1080";
+    private string _portText = string.Empty;
 
     [ObservableProperty]
     private int _protocolIndex;
@@ -88,15 +81,18 @@ public partial class SettingsViewModel : ObservableObject
     private string? _passwordHint = UiText.Key("Settings.PasswordMissing");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
     private bool _isBusy;
+
+    public bool CanEdit => !IsBusy;
 
     public async Task LoadAsync()
     {
         _settings = await _settingsRepository.LoadAsync().ConfigureAwait(true);
 
         Host = _settings.Proxy.Host;
-        PortText = _settings.Proxy.Port.ToString();
-        var protocol = string.IsNullOrWhiteSpace(Host) ? ProxyProtocol.Https : _settings.Proxy.Protocol;
+        var protocol = ProxyForm.SavedProtocol(_settings.Proxy);
+        PortText = protocol.HasValue ? _settings.Proxy.Port.ToString() : string.Empty;
         ProtocolIndex = Math.Max(0, Protocols.ToList().FindIndex(p => p.Value == protocol));
         Username = _settings.Proxy.Username ?? string.Empty;
         ThemeIndex = Math.Max(0, Themes.ToList().FindIndex(t => t.Value == _settings.Theme));
@@ -119,35 +115,26 @@ public partial class SettingsViewModel : ObservableObject
 
     public async Task<bool> TrySaveAsync(string? newPassword)
     {
+        if (IsBusy)
+        {
+            return false;
+        }
+
         ErrorText = null;
-
-        if (!int.TryParse(PortText?.Trim(), out var port))
-        {
-            ErrorText = UiText.Key("Settings.InvalidPort");
-            return false;
-        }
-
-        var proxy = new ProxySettings
-        {
-            Host = Host?.Trim() ?? string.Empty,
-            Port = port,
-            Protocol = Protocols[Math.Clamp(ProtocolIndex, 0, Protocols.Count - 1)].Value,
-            Username = string.IsNullOrWhiteSpace(Username) ? null : Username.Trim(),
-        };
-
-        var validation = ProxySettingsValidator.Validate(proxy);
-        if (!validation.IsValid)
-        {
-            ErrorText = string.Join(Environment.NewLine, validation.Errors);
-            return false;
-        }
-
         // Network isolation is mandatory (ADR-13) and is enforced at launch, where a
         // missing firewall helper fails closed. Saving stays possible so the user can fix
         // the proxy or language even while the helper is unavailable.
         IsBusy = true;
         try
         {
+            var protocol = Protocols[Math.Clamp(ProtocolIndex, 0, Protocols.Count - 1)].Value;
+            var (proxy, error) = await ProxyForm.ResolveAsync(Host, PortText, Username, protocol);
+            if (proxy is null)
+            {
+                ErrorText = error;
+                return false;
+            }
+
             var settings = _settings with
             {
                 Proxy = proxy,
