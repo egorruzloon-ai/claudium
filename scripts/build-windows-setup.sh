@@ -38,7 +38,12 @@ archive, destination = map(Path, sys.argv[1:])
 with zipfile.ZipFile(archive) as source:
     files = [entry for entry in source.infolist() if not entry.is_dir()]
     names = {entry.filename for entry in files}
-    prefix = next((root for root in ("chrome-win64/", "chrome-win/") if root + "chrome.exe" in names), "")
+    roots = {entry.filename.split("/", 1)[0] for entry in files}
+    prefix = ""
+    if "chrome.exe" not in names and len(roots) == 1:
+        root = next(iter(roots))
+        if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", root) and f"{root}/chrome.exe" in names:
+            prefix = f"{root}/"
     for entry in files:
         name = entry.filename.removeprefix(prefix)
         parts = name.split("/")
@@ -63,6 +68,13 @@ with zipfile.ZipFile(archive) as source:
             if image.read(6) != b"PE\0\0\x64\x86":
                 raise SystemExit(f"Expected Windows x64: {binary}")
 PYTHON
+
+if [[ -n ${CLAUDIUM_CHROMIUM_NOTICES_DIR:-} ]]; then
+    for notice in Chromium.LICENSE.txt Chromium.Credits.html Chromium.SOURCE.txt; do
+        [[ -s "$CLAUDIUM_CHROMIUM_NOTICES_DIR/$notice" && ! -e "$work/browser/$notice" ]]
+        cp -- "$CLAUDIUM_CHROMIUM_NOTICES_DIR/$notice" "$work/browser/$notice"
+    done
+fi
 
 publish() {
     "$sdk" publish "$1" -c Release -r win-x64 --self-contained true \

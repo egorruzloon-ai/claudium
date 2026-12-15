@@ -1,12 +1,17 @@
+[CmdletBinding(DefaultParameterSetName = 'Signed')]
 param(
-    [Parameter(Mandatory)][string] $SignedSetup,
+    [Parameter(Mandatory, ParameterSetName = 'Signed')][string] $SignedSetup,
+    [Parameter(Mandatory, ParameterSetName = 'Unsigned')][string] $UnsignedSetup,
+    [Parameter(Mandatory, ParameterSetName = 'Unsigned')][ValidatePattern('^[0-9a-fA-F]{64}$')][string] $ExpectedSetupSha256,
     [Parameter(Mandatory)][string] $TrustedChromiumManifest,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string] $SignerThumbprint,
+    [Parameter(Mandatory, ParameterSetName = 'Signed')][ValidatePattern('^[0-9a-fA-F]{40}$')][string] $SignerThumbprint,
     [Parameter(Mandatory)][string] $OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
-$setup = (Get-Item -LiteralPath $SignedSetup).FullName
+$unsigned = $PSCmdlet.ParameterSetName -eq 'Unsigned'
+$setupPath = if ($unsigned) { $UnsignedSetup } else { $SignedSetup }
+$setup = (Get-Item -LiteralPath $setupPath).FullName
 $trusted = Get-Content -LiteralPath $TrustedChromiumManifest -Raw | ConvertFrom-Json
 if ($trusted.Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' -or
     $trusted.Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or
@@ -15,7 +20,11 @@ if ($trusted.Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' -or
 }
 $verifiedHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
 $signature = Get-AuthenticodeSignature -LiteralPath $setup
-if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $SignerThumbprint) {
+if ($unsigned) {
+    if ($verifiedHash -ne $ExpectedSetupSha256 -or $signature.Status -ne 'NotSigned') {
+        throw 'The unsigned setup must match the SHA-256 from the trusted build output.'
+    }
+} elseif ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $SignerThumbprint) {
     throw 'The setup executable must have a valid Authenticode signature from the approved signer.'
 }
 
@@ -40,7 +49,7 @@ try {
 }
 if ($embedded.Version -cne $trusted.Version -or $embedded.Source -cne $trusted.Source -or
     $embedded.Sha256 -ne $trusted.Sha256) {
-    throw 'The signed setup does not contain the reviewed Chromium provenance.'
+    throw 'The setup does not contain the reviewed Chromium provenance.'
 }
 
 $null = New-Item -ItemType Directory -Force -Path $OutputDirectory
