@@ -25,6 +25,7 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
     private IntPtr _showHook;
     private IntPtr _nameHook;
     private CancellationTokenSource? _lifetime;
+    private TaskCompletionSource? _firstVisibleWindow;
 
     // Install and remove the out-of-context hooks on the WPF message-pump thread.
     public void Start()
@@ -34,6 +35,8 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
             return;
         }
 
+        var firstVisibleWindow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _firstVisibleWindow = firstVisibleWindow;
         var windows = Channel.CreateBounded<IntPtr>(new BoundedChannelOptions(128)
         {
             SingleReader = true,
@@ -44,6 +47,11 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
         {
             if (objectId == 0 && childId == 0 && IsChromiumWindow(window))
             {
+                if (IsWindowVisible(window))
+                {
+                    firstVisibleWindow.TrySetResult();
+                }
+
                 windows.Writer.TryWrite(window);
             }
         };
@@ -59,6 +67,10 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
         var token = _lifetime.Token;
         _ = Task.Run(() => InspectWindowsAsync(windows.Reader, token));
     }
+
+    public Task WaitForVisibleWindowAsync(CancellationToken cancellationToken) =>
+        (_firstVisibleWindow ?? throw new InvalidOperationException("Наблюдение за окнами Chromium не начато."))
+        .Task.WaitAsync(cancellationToken);
 
     private async Task InspectWindowsAsync(ChannelReader<IntPtr> windows, CancellationToken token)
     {
@@ -186,6 +198,8 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
         }
 
         _callback = null;
+        _firstVisibleWindow?.TrySetCanceled();
+        _firstVisibleWindow = null;
         _lifetime?.Cancel();
         _lifetime?.Dispose();
         _lifetime = null;
@@ -208,6 +222,10 @@ public sealed class WorkspaceWindowTracker(ILogger<WorkspaceWindowTracker> logge
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);

@@ -108,6 +108,23 @@ public sealed class WorkspaceSession
                 var result = await _browser.LaunchAsync(plan, cancellationToken);
                 if (result.Started)
                 {
+                    var waiting = Stopwatch.GetTimestamp();
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                    try
+                    {
+                        await _windows.WaitForVisibleWindowAsync(deadline.Token);
+                        _logger.LogInformation("Фаза запуска Chromium window_ready: {ElapsedMs:F1} мс.",
+                            Stopwatch.GetElapsedTime(waiting).TotalMilliseconds);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        result = LaunchResult.Failed("Окно Chromium не появилось за отведённое время.");
+                    }
+                }
+
+                if (result.Started)
+                {
                     ChromiumPath = chromium;
                     IsRunning = true;
                     StartExitWatch();

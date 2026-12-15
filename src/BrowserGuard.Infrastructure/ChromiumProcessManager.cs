@@ -109,29 +109,7 @@ public sealed class ChromiumProcessManager : IBrowserLauncher, IDisposable
             process.EnableRaisingEvents = true;
             var processId = process.Id;
 
-            if (OperatingSystem.IsWindows())
-            {
-                var waitStarted = Stopwatch.GetTimestamp();
-                var ready = await Task.Run(() =>
-                {
-                    try
-                    {
-                        return process.WaitForInputIdle(8000);
-                    }
-                    catch (InvalidOperationException) when (process.HasExited)
-                    {
-                        return false;
-                    }
-                }, cancellationToken).ConfigureAwait(false);
-                _logger.LogInformation("Фаза запуска Chromium input_idle: {ElapsedMs:F1} мс.",
-                    Stopwatch.GetElapsedTime(waitStarted).TotalMilliseconds);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!ready && !process.HasExited)
-                {
-                    return LaunchResult.Failed("Окно Chromium не готово за отведённое время.");
-                }
-            }
-
+            cancellationToken.ThrowIfCancellationRequested();
             if (TryReadExit(process, out var launcherExitCode))
             {
                 var liveness = await Task.Run(GetLiveness, cancellationToken).ConfigureAwait(false);
