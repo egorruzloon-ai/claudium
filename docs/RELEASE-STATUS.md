@@ -1,8 +1,9 @@
 # Статус выпуска Claudium
 
 Исходники опубликованы на [GitHub](https://github.com/egorruzloon-ai/claudium).
-Поддерживаемая платформа — Windows 11 x64. Установщик beta готовится к выпуску
-без Authenticode. Для опубликованного файла будет указан SHA-256.
+Поддерживаемая платформа — Windows 11 x64. Опубликован неподписанный установщик
+beta, файл SHA-256 и манифест Chromium.
+[Релиз 0.9.0-beta.3](https://github.com/egorruzloon-ai/claudium/releases/tag/v0.9.0-beta.3).
 
 ## Проверки
 

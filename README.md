@@ -31,8 +31,8 @@ Claudium — настольный клиент веб-интерфейса Claud
 
 ## Состояние выпуска
 
-Claudium находится на этапе beta. В репозитории доступны исходники.
-Установщик готовится к распространению для Windows 11 x64.
+Claudium находится на этапе beta. Установщик для Windows 11 x64 и его SHA-256
+доступны в [релизе 0.9.0-beta.3](https://github.com/egorruzloon-ai/claudium/releases/tag/v0.9.0-beta.3).
 [Статус и ограничения](docs/RELEASE-STATUS.md).
 
 ## Требования
